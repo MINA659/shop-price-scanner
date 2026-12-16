@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Price check</title>
+<meta name="claude:search" content="A shop price checker for phones. Shoppers point their phone camera at a product barcode, or take a photo of it, and see the product name and price. Works like a self-service price check point in a supermarket, in the browser with no app.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121513);--ink:light-dark(#111,#f2f2f0);--soft:light-dark(#5b605d,#a9aeab);--brand:#0b6b4f;--plane:light-dark(#eef3f1,#1c2320);--line:light-dark(#d8dfdc,#2c3531);--hi:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--brand);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+header svg{flex:none}
+header b{font-size:19px;font-weight:700;line-height:1.1}
+header small{display:block;font-size:13px;opacity:.85}
+main{max-width:560px;margin:0 auto;padding:16px}
+#cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center;color:#fff;text-align:center}
+#reader{width:100%;height:100%}
+#reader video{width:100%!important;height:100%!important;object-fit:cover}
+#camMsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;font-size:16px;background:#0f1a16}
+#camMsg[hidden]{display:none}
+.result{margin-top:16px;border-radius:14px;padding:20px;background:var(--plane);min-height:132px}
+.result h2{margin:0 0 6px;font-size:20px;font-weight:500;line-height:1.25}
+.price{font-size:52px;font-weight:700;line-height:1.05;color:var(--brand)}
+:root[data-theme=dark] .price{color:#4fd1a5}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .price{color:#4fd1a5}}
+.code{color:var(--soft);font-size:13px;margin-top:6px}
+.miss h2{font-weight:700}
+.result.hit{outline:3px solid var(--hi);outline-offset:-3px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+button,.btn{font:inherit;font-weight:700;min-height:48px;border-radius:10px;border:2px solid var(--brand);background:var(--bg);color:var(--ink);padding:8px 12px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center}
+button.main{background:var(--brand);color:#fff}
+button:focus-visible,input:focus-visible,.btn:focus-within{outline:3px solid var(--hi);outline-offset:2px}
+form{display:flex;gap:8px;margin-top:12px}
+form[hidden]{display:none}
+input[type=text]{flex:1;font:inherit;font-size:18px;min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);letter-spacing:.04em}
+.foot{color:var(--soft);font-size:13px;margin-top:18px}
+.samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.samples button{min-height:44px;font-size:13px;font-weight:500;border-width:1px;padding:4px 10px}
+#photo{position:absolute;width:1px;height:1px;opacity:0}
+</style>
+</head>
+<body>
+<header>
+<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path fill="#fff" d="M12 2h10v10h10v10H22v10H12V22H2V12h10z"/></svg>
+<div><b id="shop">Price check</b><small>Scan a barcode to see the price</small></div>
+</header>
+<main>
+<div id="cam"><div id="reader"></div><div id="camMsg">Starting camera…</div></div>
+
+<div class="result" id="result" aria-live="polite">
+<h2>Point your camera at the barcode on any product</h2>
+<div class="code">Hold the phone about a hand's width away, with the barcode across the middle.</div>
+</div>
+
+<div class="row">
+<label class="btn" for="photo">Take a photo instead</label>
+<button type="button" id="typeBtn">Type the number</button>
+</div>
+<input type="file" id="photo" accept="image/*" capture="environment">
+<form id="typeForm" hidden>
+<input type="text" id="typed" inputmode="numeric" autocomplete="off" placeholder="Numbers under the barcode" aria-label="Barcode number">
+<button class="main" type="submit">Check</button>
+</form>
+
+<div id="sampleBox" hidden>
+<p class="foot">This demo uses sample products. Tap one to try it:</p>
+<div class="samples" id="samples"></div>
+</div>
+
+<p class="foot" id="foot">Prices come from our till system. If anything looks wrong, please ask at the counter.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>window.Html5Qrcode||document.write('<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"><\/script>')</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+let db=new Map(),meta={},last='',lastAt=0,scanner=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const digits=s=>String(s).replace(/\D/g,'');
+const money=p=>{const n=parseFloat(String(p).replace(/[^0-9.]/g,''));return isNaN(n)?esc(p):'£'+n.toFixed(2)};
+function keys(c){c=digits(c);const k=[c];if(c.length===12)k.push('0'+c);if(c.length===13&&c[0]==='0')k.push(c.slice(1));return k}
+function find(c){for(const k of keys(c))if(db.has(k))return db.get(k);return null}
+
+function show(code){
+  code=digits(code);if(!code)return;
+  const now=Date.now();if(code===last&&now-lastAt<2500)return;last=code;lastAt=now;
+  const it=find(code),r=$('result');
+  if(it){
+    r.className='result hit';
+    r.innerHTML=`<h2>${esc(it[0])}</h2><div class="price">${money(it[1])}</div><div class="code">Barcode ${esc(code)}</div>`;
+    try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+  }else{
+    r.className='result miss';
+    r.innerHTML=`<h2>We can't show a price for this item here</h2><div class="code">Please ask at the counter and we'll be happy to help. Barcode ${esc(code)}</div>`;
+  }
+  setTimeout(()=>{r.classList.remove('hit')},1200);
+}
+
+async function load(){
+  try{
+    const res=await fetch('prices.json',{cache:'no-store'});
+    meta=await res.json();
+    db=new Map((meta.items||[]).map(([b,n,p])=>[digits(b),[n,p]]));
+    if(meta.shop){$('shop').textContent=meta.shop;document.title=meta.shop+' price check'}
+    if(meta.updated){const d=new Date(meta.updated);if(!isNaN(d))$('foot').textContent=`Prices updated ${d.toLocaleDateString('en-GB',{day:'numeric',month:'long'})} from our till system. If anything looks wrong, please ask at the counter.`}
+    if(meta.sample){
+      $('sampleBox').hidden=false;
+      $('samples').innerHTML=(meta.items||[]).slice(0,6).map(([b,n])=>`<button type="button" data-b="${esc(b)}">${esc(n.split(' ').slice(0,2).join(' '))}</button>`).join('')+`<button type="button" data-b="2001234000031">A pharmacy-only item</button>`;
+    }
+  }catch(e){$('result').innerHTML='<h2>Prices are not available right now</h2><div class="code">Please ask at the counter.</div>'}
+}
+
+function fmts(){const F=window.Html5QrcodeSupportedFormats;return F?[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128]:undefined}
+
+async function startCam(){
+  const msg=$('camMsg');
+  if(!window.Html5Qrcode){msg.textContent='Camera scanning is not available. Take a photo or type the number below.';return}
+  try{
+    scanner=new Html5Qrcode('reader',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(h*.45)}),aspectRatio:4/3},t=>show(t),()=>{});
+    msg.hidden=true;
+  }catch(e){
+    msg.hidden=false;
+    msg.innerHTML='The camera could not start here.<br>Use <b>Take a photo instead</b> or <b>Type the number</b> below.';
+  }
+}
+
+$('photo').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('result').innerHTML='<h2>Reading the barcode…</h2>';
+  try{
+    const tmp=new Html5Qrcode('reader-tmp',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+    const t=await tmp.scanFile(f,false);last='';show(t);
+  }catch(err){$('result').className='result miss';$('result').innerHTML='<h2>We could not read that barcode</h2><div class="code">Try again with the barcode filling more of the photo, or type the number.</div>'}
+  e.target.value='';
+});
+$('typeBtn').addEventListener('click',()=>{$('typeForm').hidden=false;$('typed').focus()});
+$('typeForm').addEventListener('submit',e=>{e.preventDefault();last='';show($('typed').value)});
+$('samples').addEventListener('click',e=>{const b=e.target.closest('button');if(b){last='';show(b.dataset.b)}});
+
+const tmpDiv=document.createElement('div');tmpDiv.id='reader-tmp';tmpDiv.hidden=true;document.body.appendChild(tmpDiv);
+load().then(startCam);
+}
+</script>
+</body>
+</html>

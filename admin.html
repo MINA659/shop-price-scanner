@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Price scanner admin</title>
+<meta name="claude:search" content="Back office page for a shop price scanner. The owner loads a CSV export from the till system, matches its columns, filters out restricted medicines, and saves a prices file for the scanner. It also makes a printable QR code poster for the shop floor.">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121513);--ink:light-dark(#111,#f2f2f0);--soft:light-dark(#5b605d,#a9aeab);--brand:#0b6b4f;--plane:light-dark(#eef3f1,#1c2320);--line:light-dark(#d8dfdc,#2c3531);--hi:#ffe600;--red:#c62b1e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--brand);color:#fff;padding:16px 20px}
+header h1{margin:0;font-size:32px;line-height:1.05;font-weight:700}
+header p{margin:6px 0 0;opacity:.9}
+nav{display:flex;gap:6px;padding:10px 20px;background:var(--plane);overflow-x:auto}
+nav a{flex:none;color:var(--ink);font-weight:700;padding:8px 12px;border-radius:8px;text-decoration:none}
+nav a:hover,nav a:focus-visible{background:var(--bg)}
+main{max-width:1240px;margin:0 auto;padding:16px 20px 60px}
+section{padding:18px 0;border-bottom:1px solid var(--line)}
+h2{font-size:24px;margin:0 0 6px;line-height:1.15}
+h3{font-size:17px;margin:18px 0 6px}
+.muted{color:var(--soft);font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+label{display:block;font-weight:500;font-size:14px}
+input,select,textarea{display:block;width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 10px;margin-top:4px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:70px}
+button{font:inherit;font-weight:700;min-height:44px;border-radius:8px;border:2px solid var(--brand);background:var(--bg);color:var(--ink);padding:8px 14px;cursor:pointer}
+button.main{background:var(--brand);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.drop{border:2px dashed var(--brand);border-radius:12px;padding:22px;text-align:center;background:var(--plane)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.stat{flex:1 1 140px;padding:12px;border-radius:10px;background:var(--plane)}
+.stat b{display:block;font-size:30px;line-height:1.1}
+.stat.ok b{color:var(--brand)}.stat.no b{color:var(--red)}
+:root[data-theme=dark] .stat.ok b{color:#4fd1a5}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:99px;background:var(--plane)}
+.tag.no{background:var(--red);color:#fff}
+.scroll{overflow-x:auto;max-height:420px;overflow-y:auto}
+#status{margin-top:10px;font-weight:700}
+.poster{width:100%;max-width:560px;aspect-ratio:1/1.414;margin:14px auto 0;background:#fff;color:#111;border-radius:6px;box-shadow:0 2px 14px #0003;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6% 7%;text-align:center}
+.poster .top{width:100%;background:#0b6b4f;color:#fff;border-radius:8px;padding:4% 4%}
+.poster .top div{font-size:clamp(22px,6vw,40px);font-weight:700;line-height:1.05}
+.poster .top span{font-size:clamp(13px,2.6vw,18px)}
+.poster #qr{width:58%}
+.poster #qr svg{width:100%;height:auto;display:block}
+.poster ol{text-align:left;font-size:clamp(13px,2.6vw,18px);margin:0;padding-left:1.3em}
+.poster small{font-size:clamp(10px,1.8vw,12px);color:#444}
+pre{background:var(--plane);padding:12px;border-radius:8px;overflow-x:auto;font-size:13px;max-height:180px}
+@media print{body *{visibility:hidden}.poster,.poster *{visibility:visible}.poster{position:fixed;inset:0;margin:0;max-width:none;width:100%;height:100%;box-shadow:none;border-radius:0}@page{size:A4;margin:0}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+<header><h1>Price scanner admin</h1><p>Load your till export, check what shoppers will see, then save the prices file.</p></header>
+<nav class="scroll"><a href="#prices">1. Update prices</a><a href="#poster">2. QR poster</a><a href="#help">How it works</a></nav>
+<main>
+
+<section id="prices">
+<h2>Update prices</h2>
+<p class="muted">Export products from your EPOS as CSV (barcode, description, price, and legal status or department if it has them). Nothing is uploaded anywhere: the file is read on this computer.</p>
+<div class="grid">
+<label>Shop name shown to shoppers<input id="shop" value="Your Pharmacy"></label>
+</div>
+<div class="drop" style="margin-top:12px">
+<label for="csv" style="font-size:16px">Choose your EPOS export (.csv)</label>
+<input type="file" id="csv" accept=".csv,text/csv,.txt" style="max-width:420px;margin:8px auto 0">
+<div class="btns" style="justify-content:center"><button type="button" id="sampleBtn">Use the sample export</button></div>
+</div>
+
+<div id="mapBox" hidden>
+<h3>Match your columns</h3>
+<div class="grid">
+<label>Barcode<select id="cBar"></select></label>
+<label>Product name<select id="cName"></select></label>
+<label>Selling price<select id="cPrice"></select></label>
+<label>Legal status (POM / P / GSL)<select id="cStatus"></select></label>
+<label>Department or category<select id="cCat"></select></label>
+</div>
+<h3>What shoppers can see</h3>
+<div class="grid">
+<label>Always hidden (legal status)<input id="block" value="POM, P, PO, PHARMACY, PRESCRIPTION"></label>
+<label>Always shown (legal status)<input id="allow" value="GSL"></label>
+<label>Also shown: words in department or name<textarea id="kw">perfume, fragrance, parfum, eau de, edt, edp, aftershave, cream, lotion, moisturis, moisturiz, skincare, skin care, body butter</textarea></label>
+</div>
+<p class="muted">Anything with POM or P status is never shown, even if its name has "cream" in it. Items with no status are only shown if their department or name matches a word above.</p>
+
+<div class="stats" id="stats"></div>
+<div class="btns">
+<button class="main" type="button" id="dl">Save prices.json</button>
+<button type="button" id="copy">Copy prices.json</button>
+<button type="button" id="showX">Show hidden items</button>
+</div>
+<div id="status" role="status"></div>
+<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Barcode</th><th>Product</th><th>Status / dept</th><th class="n">Price</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+</section>
+
+<section id="poster">
+<h2>QR poster</h2>
+<p class="muted">Enter the web address where the scanner page lives. The QR code opens it on any phone.</p>
+<div class="grid">
+<label>Scanner address<input id="url" value="https://prices.yourpharmacy.co.uk/"></label>
+<label>Poster heading<input id="ph" value="Check a price yourself"></label>
+</div>
+<div class="btns"><button class="main" type="button" id="print">Print poster (A4)</button><button type="button" id="svgDl">Save QR as image</button></div>
+<div class="poster" id="posterCard">
+<div class="top"><div id="pTitle">Check a price yourself</div><span id="pShop">Your Pharmacy</span></div>
+<div id="qr"></div>
+<ol><li>Scan this code with your phone camera</li><li>Allow the camera when asked</li><li>Point it at the barcode on any product</li></ol>
+<small>No app needed. Medicines that need a pharmacist's advice are not listed: please ask at the counter.</small>
+</div>
+</section>
+
+<section id="help">
+<h2>How it works</h2>
+<ol>
+<li>The scanner page (<code>index.html</code>) and the prices file (<code>prices.json</code>) sit together on any website with an https address.</li>
+<li>Each day, export from your EPOS, load it here, press <b>Save prices.json</b>, and replace the old file on the website.</li>
+<li>Shoppers scan the poster, the page opens the camera, and they see the name and price. Items that are not in the file show "please ask at the counter".</li>
+</ol>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAMPLE=`Barcode,Description,Retail Price,Legal Status,Department
+2001234000017,Paracetamol 500mg Tablets 16,0.69,GSL,Pain Relief
+2001234000024,Ibuprofen 200mg Tablets 16,1.19,GSL,Pain Relief
+2001234000031,Ibuprofen 400mg Tablets 24,3.49,P,Pain Relief
+2001234000048,Co-codamol 8/500 Tablets 32,4.29,P,Pain Relief
+2001234000055,Cetirizine 10mg Tablets 7,1.99,GSL,Hayfever
+2001234000062,Loratadine 10mg Tablets 7,2.29,GSL,Hayfever
+2001234000079,Omeprazole 20mg Capsules 28,9.99,POM,Dispensary
+2001234000086,Gaviscon Original Liquid 300ml,7.49,GSL,Digestive
+2001234000093,Strepsils Honey & Lemon 24,4.79,GSL,Cough & Cold
+2001234000109,Sudafed Decongestant Tablets 12,5.49,P,Cough & Cold
+2001234000116,Vitamin D3 1000IU Tablets 90,5.99,,Vitamins
+2001234000123,E45 Moisturising Cream 350g,8.99,,Skincare Creams
+2001234000130,CeraVe Moisturising Cream 454g,17.50,,Skincare Creams
+2001234000147,Nivea Soft Cream 200ml,5.25,,Skincare Creams
+2001234000154,Hydrocortisone 1% Cream 15g,4.99,P,Skin Treatments
+2001234000161,Calvin Klein CK One EDT 100ml,39.99,,Fragrance
+2001234000178,Hugo Boss Bottled EDT 50ml,52.00,,Fragrance
+2001234000185,Chanel Coco Mademoiselle EDP 50ml,98.00,,Perfume
+2001234000192,Colgate Total Toothpaste 75ml,3.50,,Dental
+2001234000208,Pampers Baby Wipes 52,2.75,,Baby`;
+
+let rows=[],head=[],out=[],hidden=[],showHidden=false,isSample=false;
+const sels=['cBar','cName','cPrice','cStatus','cCat'];
+const guess={cBar:/barcode|ean|upc|gtin|plu/i,cName:/desc|name|product|item|title/i,cPrice:/sell|retail|rrp|price/i,cStatus:/legal|status|class|schedule|licen/i,cCat:/dept|depart|categ|group|section/i};
+const list=id=>$(id).value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+
+function parse(text,sample){
+  const r=Papa.parse(text.trim(),{skipEmptyLines:true});
+  head=r.data[0]||[];rows=r.data.slice(1);isSample=!!sample;
+  for(const id of sels){
+    const opt=(id==='cStatus'||id==='cCat'?'<option value="-1">(none)</option>':'')+head.map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');
+    $(id).innerHTML=opt;
+    let g=head.findIndex(h=>guess[id].test(h));
+    if(id==='cPrice'){const s=head.findIndex(h=>/sell|retail|rrp/i.test(h));if(s>=0)g=s}
+    $(id).value=g>=0?g:(id==='cStatus'||id==='cCat'?-1:0);
+  }
+  $('mapBox').hidden=false;build();
+}
+
+function build(){
+  const [b,n,p,s,c]=sels.map(id=>+$(id).value);
+  const block=list('block'),allow=list('allow'),kw=list('kw');
+  out=[];hidden=[];const why={pom:0,other:0,bad:0};const seen=new Set();
+  for(const r of rows){
+    const bc=String(r[b]??'').replace(/\D/g,''),name=String(r[n]??'').trim(),price=String(r[p]??'').replace(/[£\s]/g,'');
+    const st=s>=0?String(r[s]??'').trim().toLowerCase():'',cat=c>=0?String(r[c]??'').trim():'';
+    const rec={bc,name,price,st:s>=0?String(r[s]??'').trim():'',cat};
+    if(!bc||!name||isNaN(parseFloat(price))){why.bad++;rec.why='Missing barcode, name or price';hidden.push(rec);continue}
+    const tok=st.split(/[^a-z]+/)[0];
+    if(st&&(block.includes(st)||block.includes(tok))){why.pom++;rec.why='Pharmacy / prescription only';hidden.push(rec);continue}
+    const hay=(cat+' '+name).toLowerCase();
+    if((st&&(allow.includes(st)||allow.includes(tok)))||kw.some(k=>hay.includes(k))){if(!seen.has(bc)){seen.add(bc);out.push(rec)}}
+    else{why.other++;rec.why='Not GSL, perfume or cream';hidden.push(rec)}
+  }
+  $('stats').innerHTML=[['ok',out.length,'shown to shoppers'],['no',why.pom,'POM / P hidden'],['',why.other,'other items hidden'],['',why.bad,'rows skipped (incomplete)']].map(([k,v,l])=>`<div class="stat ${k}"><b>${v}</b>${l}</div>`).join('');
+  table();
+}
+function table(){
+  const src=showHidden?hidden:out;
+  $('showX').textContent=showHidden?'Show items shoppers see':'Show hidden items';
+  $('tb').innerHTML=src.slice(0,500).map(r=>`<tr><td>${esc(r.bc)}</td><td>${esc(r.name)}</td><td>${r.why?`<span class="tag no">${esc(r.why)}</span> `:''}${esc([r.st,r.cat].filter(Boolean).join(' · '))}</td><td class="n">£${esc((parseFloat(r.price)||0).toFixed(2))}</td></tr>`).join('')||'<tr><td colspan="4">Nothing here.</td></tr>';
+}
+function json(){
+  return JSON.stringify({shop:$('shop').value.trim()||'Price check',updated:new Date().toISOString(),sample:isSample||undefined,items:out.map(r=>[r.bc,r.name,(parseFloat(r.price)).toFixed(2)])});
+}
+function say(t){$('status').textContent=t}
+
+$('csv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>parse(fr.result,false);fr.readAsText(f)});
+$('sampleBtn').addEventListener('click',()=>parse(SAMPLE,true));
+for(const id of [...sels,'block','allow','kw'])$(id).addEventListener('input',build);
+$('showX').addEventListener('click',()=>{showHidden=!showHidden;table()});
+$('dl').addEventListener('click',()=>{
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json()],{type:'application/json'}));a.download='prices.json';document.body.appendChild(a);a.click();a.remove();say(`Saved prices.json with ${out.length} items. Replace the old one on your website.`)}
+  catch(e){say('Saving is blocked here. Use Copy instead.')}
+});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(json());say('Copied. Paste it into prices.json on your website.')}catch(e){say('Copy was blocked by this browser.')}});
+
+function qr(){
+  try{const q=qrcode(0,'M');q.addData($('url').value.trim()||' ');q.make();$('qr').innerHTML=q.createSvgTag({cellSize:8,margin:2,scalable:true})}catch(e){$('qr').textContent='QR code could not be drawn.'}
+  $('pTitle').textContent=$('ph').value;$('pShop').textContent=$('shop').value;
+}
+for(const id of ['url','ph','shop'])$(id).addEventListener('input',qr);
+$('print').addEventListener('click',()=>{try{window.print()}catch(e){}});
+$('svgDl').addEventListener('click',()=>{try{const s=$('qr').innerHTML;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download='price-check-qr.svg';document.body.appendChild(a);a.click();a.remove()}catch(e){}});
+try{const v=localStorage.getItem('ps-url');if(v)$('url').value=v;$('url').addEventListener('change',()=>{try{localStorage.setItem('ps-url',$('url').value)}catch(e){}})}catch(e){}
+qr();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
