@@ -1,0 +1,67 @@
+{
+"shop": "Your Pharmacy",
+"updated": "2026-12-16T20:48+00:00",
+"sample": true,
+"items": [
+[
+"2001234000017",
+"Paracetamol 500mg Tablets 16",
+"0.69"
+],
+[
+"2001234000024",
+"Ibuprofen 200mg Tablets 16",
+"1.19"
+],
+[
+"2001234000055",
+"Cetirizine 10mg Tablets 7",
+"1.99"
+],
+[
+"2001234000062",
+"Loratadine 10mg Tablets 7",
+"2.29"
+],
+[
+"2001234000086",
+"Gaviscon Original Liquid 300ml",
+"7.49"
+],
+[
+"2001234000093",
+"Strepsils Honey & Lemon 24",
+"4.79"
+],
+[
+"2001234000123",
+"E45 Moisturising Cream 350g",
+"8.99"
+],
+[
+"2001234000130",
+"CeraVe Moisturising Cream 454g",
+"17.50"
+],
+[
+"2001234000147",
+"Nivea Soft Cream 200ml",
+"5.25"
+],
+[
+"2001234000161",
+"Calvin Klein CK One EDT 100ml",
+"39.99"
+],
+[
+"2001234000178",
+"Hugo Boss Bottled EDT 50ml",
+"52.00"
+],
+[
+"2001234000185",
+"Chanel Coco Mademoiselle EDP 50ml",
+"98.00"
+]
+]
+}
