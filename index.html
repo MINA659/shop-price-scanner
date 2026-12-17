@@ -244,6 +244,15 @@ async function load(){
 function fmts(){const F=window.Html5QrcodeSupportedFormats;return F?[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128]:undefined}
 
 let camBusy=false,camWanted=true;
+// Live camera reads can be wrong for a frame (a blurred digit). Only show a code once the camera has read it
+// the same way twice in a row, or three times if it is not in our price list.
+let hitCode='',hitN=0,hitAt=0;
+function camHit(x){
+  const c=digits(x);if(!c)return;const now=Date.now();
+  if(c===hitCode&&now-hitAt<1500)hitN++;else{hitCode=c;hitN=1}
+  hitAt=now;
+  if(hitN>=(find(c)?2:3))show(c);
+}
 const camCfg=()=>({fps:12,qrbox:(w,h)=>({width:Math.max(60,Math.floor(w*.85)),height:Math.max(60,Math.floor(h*.45))}),
   videoConstraints:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
 async function stopCam(){
@@ -265,7 +274,7 @@ async function startCam(){
   if(!camKey||camKey!=='starting'){camKey='starting';msg.hidden=false;msg.textContent=t('starting')}
   try{
     scanner=new Html5Qrcode('reader',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-    await scanner.start({facingMode:'environment'},camCfg(),x=>show(x),()=>{});
+    await scanner.start({facingMode:'environment'},camCfg(),camHit,()=>{});
     if(/Android/i.test(navigator.userAgent)){
       const main=await mainBackCam();
       const track=scanner.getRunningTrackSettings?scanner.getRunningTrackSettings():{};
@@ -273,7 +282,7 @@ async function startCam(){
         await stopCam();
         scanner=new Html5Qrcode('reader',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
         const c=camCfg();c.videoConstraints={deviceId:{exact:main.id},width:{ideal:1280},height:{ideal:720}};
-        await scanner.start(main.id,c,x=>show(x),()=>{});
+        await scanner.start(main.id,c,camHit,()=>{});
       }
     }
     try{await scanner.applyVideoConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
