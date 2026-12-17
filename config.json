@@ -1,14 +1,43 @@
 {
-  "shop": "",
-  "phone": "",
+  "shop": "Oza Chemist",
+  "phone": "020 7385 9156",
   "whatsapp": "",
-  "address": "",
-  "mapsUrl": "",
-  "hours": [],
+  "address": "9 Fulham Broadway, Fulham, London SW6 1AA",
+  "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Oza+Chemist+9+Fulham+Broadway+London+SW6+1AA",
+  "hours": [
+    [
+      "Mon–Fri",
+      "9am – 7pm"
+    ],
+    [
+      "Saturday",
+      "9am – 5pm"
+    ],
+    [
+      "Sunday",
+      "Closed"
+    ]
+  ],
   "reviewUrl": "",
-  "bookingUrl": "",
+  "bookingUrl": "https://ozachemist.as.me/schedule.php",
   "offers": [],
-  "services": [],
+  "services": [
+    {
+      "name": "Prescription services"
+    },
+    {
+      "name": "Vaccination services"
+    },
+    {
+      "name": "Contraception services"
+    },
+    {
+      "name": "Screening and test services"
+    },
+    {
+      "name": "Healthy living services"
+    }
+  ],
   "languages": [
     "en",
     "ar",
