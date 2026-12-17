@@ -255,47 +255,44 @@ function camHit(x){
   hitAt=now;
   if(hitN>=(find(c)?2:3))show(c);
 }
-const camCfg=()=>({fps:12,
-  videoConstraints:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+const camCfg=()=>({fps:12});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function stopCam(){
   $('cam').classList.remove('on');
   if(scanner){try{if(scanner.isScanning)await scanner.stop()}catch(e){}try{scanner.clear()}catch(e){}scanner=null}
 }
-// Android phones often have several back lenses; facingMode can land on the ultra-wide one, which cannot focus on a barcode.
-// Once permission is granted the lens names are readable, so switch to the main back camera ("camera 0" / "camera2 0").
-async function mainBackCam(){
-  try{
-    const cams=await Html5Qrcode.getCameras();
-    const back=cams.filter(c=>/back|rear|environment/i.test(c.label));
-    return (back.find(c=>/camera2? 0\b|\b0, facing back/i.test(c.label))||null);
-  }catch(e){return null}
+// Try the simplest camera request first (the one that worked on every phone we tested), then looser ones.
+async function tryCams(){
+  const tries=[()=>({facingMode:'environment'}),()=>({facingMode:{ideal:'environment'}}),async()=>{
+    const cams=await Html5Qrcode.getCameras();if(!cams.length)throw new Error('NoCamera');
+    const back=cams.find(c=>/back|rear|environment/i.test(c.label));return (back||cams[cams.length-1]).id}];
+  let err;
+  for(const mk of tries){
+    try{
+      scanner=new Html5Qrcode('reader',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
+      await scanner.start(await mk(),camCfg(),camHit,()=>{});
+      return;
+    }catch(e){err=e;await stopCam();await wait(400)}
+  }
+  throw err;
 }
 async function startCam(){
   const msg=$('camMsg');
   if(!window.Html5Qrcode){camKey='camNA';msg.textContent=t('camNA');return}
   if(camBusy||scanner)return;camBusy=true;
-  if(!camKey||camKey!=='starting'){camKey='starting';msg.hidden=false;msg.textContent=t('starting')}
+  if(camKey!=='starting'){camKey='starting';msg.hidden=false;msg.textContent=t('starting')}
   try{
-    scanner=new Html5Qrcode('reader',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-    await scanner.start({facingMode:'environment'},camCfg(),camHit,()=>{});
-    if(/Android/i.test(navigator.userAgent)){
-      const main=await mainBackCam();
-      const track=scanner.getRunningTrackSettings?scanner.getRunningTrackSettings():{};
-      if(main&&track.deviceId&&track.deviceId!==main.id){
-        await stopCam();
-        scanner=new Html5Qrcode('reader',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-        const c=camCfg();c.videoConstraints={deviceId:{exact:main.id},width:{ideal:1280},height:{ideal:720}};
-        await scanner.start(main.id,c,camHit,()=>{});
-      }
-    }
+    await tryCams();
     try{await scanner.applyVideoConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
     msg.hidden=true;camKey='';$('cam').classList.add('on');
   }catch(e){
     await stopCam();
-    camKey='camFail';msg.hidden=false;
-    msg.innerHTML=esc(t('camFail'))+'<br><button type="button" id="camRetry" class="retry">↻</button>';
+    camKey='camFail';msg.hidden=false;camErr=String((e&&(e.name||e.message))||e).slice(0,60);
+    msg.innerHTML=failHtml();
   }finally{camBusy=false}
 }
+let camErr='';
+const failHtml=()=>esc(t('camFail'))+'<br><button type="button" id="camRetry" class="retry">↻</button><br><small style="opacity:.5">'+esc(camErr)+'</small>';
 $('cam').addEventListener('click',e=>{if(e.target.id==='camRetry'){e.stopPropagation();startCam()}});
 // Release the camera while the phone's own camera app is open for "Take a photo", and when the page is in the background.
 $('photo').addEventListener('click',()=>{camWanted=false;stopCam()});
@@ -318,7 +315,7 @@ $('sim').addEventListener('click',e=>{const li=e.target.closest('li');if(li){las
 $('result').addEventListener('click',e=>{if(e.target.id==='addBtn'&&current){basket.push(current);saveBasket();e.target.textContent=t('added');maybeReview()}});
 $('basket').addEventListener('click',e=>{const b=e.target.closest('button');if(b){basket.splice(+b.dataset.i,1);saveBasket()}});
 $('bclear').addEventListener('click',()=>{basket=[];saveBasket()});
-$('lang').addEventListener('change',e=>{lang=e.target.value;localStorage.setItem('lang',lang);applyLang();if(camKey==='camFail'){$('camMsg').innerHTML=esc(t('camFail'))+'<br><button type="button" id="camRetry" class="retry">↻</button>'}else if(camKey){$('camMsg').textContent=t(camKey)}});
+$('lang').addEventListener('change',e=>{lang=e.target.value;localStorage.setItem('lang',lang);applyLang();if(camKey==='camFail'){$('camMsg').innerHTML=failHtml()}else if(camKey){$('camMsg').textContent=t(camKey)}});
 
 const tmpDiv=document.createElement('div');tmpDiv.id='reader-tmp';tmpDiv.hidden=true;document.body.appendChild(tmpDiv);
 load().then(startCam);
