@@ -86,7 +86,10 @@ pre{background:var(--plane);padding:12px;border-radius:8px;overflow-x:auto;font-
 <div class="grid">
 <label>Always hidden (legal status)<input id="block" value="POM, P, PO, PHARMACY, PRESCRIPTION"></label>
 <label>Always shown (legal status)<input id="allow" value="GSL"></label>
-<label>Also shown: words in department or name<textarea id="kw">perfume, fragrance, parfum, eau de, edt, edp, aftershave, cream, lotion, moisturis, moisturiz, skincare, skin care, body butter</textarea></label>
+<label>Always hidden departments<input id="blockDept" value="OTC, P Products, Counter Medicine, Generics"></label>
+<label>Always shown departments<input id="allowDept" value="GSL, GSLMedicines"></label>
+<label>Never show products whose name contains<textarea id="blockName">solpadeine, codeine, co-codamol, nurofen plus, syndol, migraleve, naproxen, feminax ultra, chloramphenicol, pseudoephedrine, sudafed, fluconazole, omeprazole, esomeprazole, pantoprazole, ranitidine, famotidine, hydrocortisone, clotrimazole, miconazole, ketoconazole, aciclovir, diclofenac, ibuprofen, piroxicam, terbinafine, daktacort, canesten, fucidin, lidocaine, benzocaine, crotamiton, permethrin, nystatin, loratadine 10mg tablets 30, cetirizine 10mg tablets 30, imigran, sumatriptan, levonorgestrel, levonelle, ellaone, ulipristal, dymista, azelastine, brolene, propamidine, strefen, flurbiprofen, beclometasone, beconase, nasonex, otrivine allergy, viagra, sildenafil, orlistat, alli 60mg</textarea></label>
+<label>Also shown: words in department or name<textarea id="kw">perfume, fragrance, fragrances, parfum, eau de, edt, edp, cologne, aftershave, after shave, body mist, cream, creme, lotion, moisturis, moisturiz, skincare, skin care, body butter</textarea></label>
 </div>
 <p class="muted">Anything with POM or P status is never shown, even if its name has "cream" in it. Items with no status are only shown if their department or name matches a word above.</p>
 
@@ -105,7 +108,7 @@ pre{background:var(--plane);padding:12px;border-radius:8px;overflow-x:auto;font-
 <h2>QR poster</h2>
 <p class="muted">Enter the web address where the scanner page lives. The QR code opens it on any phone.</p>
 <div class="grid">
-<label>Scanner address<input id="url" value="https://prices.yourpharmacy.co.uk/"></label>
+<label>Scanner address<input id="url" value="https://mina659.github.io/shop-price-scanner/"></label>
 <label>Poster heading<input id="ph" value="Check a price yourself"></label>
 </div>
 <div class="btns"><button class="main" type="button" id="print">Print poster (A4)</button><button type="button" id="svgDl">Save QR as image</button></div>
@@ -157,12 +160,18 @@ const SAMPLE=`Barcode,Description,Retail Price,Legal Status,Department
 
 let rows=[],head=[],out=[],hidden=[],showHidden=false,isSample=false;
 const sels=['cBar','cName','cPrice','cStatus','cCat'];
-const guess={cBar:/barcode|ean|upc|gtin|plu/i,cName:/desc|name|product|item|title/i,cPrice:/sell|retail|rrp|price/i,cStatus:/legal|status|class|schedule|licen/i,cCat:/dept|depart|categ|group|section/i};
+const guess={cBar:/^barcode$|ean|upc|gtin/i,cName:/^desc|description|name|title/i,cPrice:/sell|retail|rrp|price/i,cStatus:/legal|status|class|schedule|licen/i,cCat:/^dept|^depart|categ|group|section/i};
 const list=id=>$(id).value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
 
 function parse(text,sample){
-  const r=Papa.parse(text.trim(),{skipEmptyLines:true});
-  head=r.data[0]||[];rows=r.data.slice(1);isSample=!!sample;
+  const all=Papa.parse(text.trim(),{skipEmptyLines:true}).data;
+  let hi=all.findIndex(r=>r.some(c=>/barcode|ean/i.test(c)));if(hi<0)hi=0;
+  head=all[hi]||[];rows=[];let buf=null;
+  for(const r of all.slice(hi+1)){
+    if(buf){buf=buf.slice(0,-1).concat([buf[buf.length-1]+' '+r[0]],r.slice(1));if(buf.length>=head.length){rows.push(buf);buf=null}continue}
+    if(r.length<head.length-1)buf=r;else rows.push(r);
+  }
+  isSample=!!sample;
   for(const id of sels){
     const opt=(id==='cStatus'||id==='cCat'?'<option value="-1">(none)</option>':'')+head.map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');
     $(id).innerHTML=opt;
@@ -175,20 +184,24 @@ function parse(text,sample){
 
 function build(){
   const [b,n,p,s,c]=sels.map(id=>+$(id).value);
-  const block=list('block'),allow=list('allow'),kw=list('kw');
+  const block=list('block'),allow=list('allow'),kw=list('kw'),bDept=list('blockDept'),aDept=list('allowDept'),bName=list('blockName');
   out=[];hidden=[];const why={pom:0,other:0,bad:0};const seen=new Set();
   for(const r of rows){
     const bc=String(r[b]??'').replace(/\D/g,''),name=String(r[n]??'').trim(),price=String(r[p]??'').replace(/[£\s]/g,'');
     const st=s>=0?String(r[s]??'').trim().toLowerCase():'',cat=c>=0?String(r[c]??'').trim():'';
     const rec={bc,name,price,st:s>=0?String(r[s]??'').trim():'',cat};
-    if(!bc||!name||isNaN(parseFloat(price))){why.bad++;rec.why='Missing barcode, name or price';hidden.push(rec);continue}
+    if(bc.length<8||!name||!(parseFloat(price)>0)){why.bad++;rec.why='Missing barcode, name or price';hidden.push(rec);continue}
     const tok=st.split(/[^a-z]+/)[0];
     if(st&&(block.includes(st)||block.includes(tok))){why.pom++;rec.why='Pharmacy / prescription only';hidden.push(rec);continue}
+    const dl=cat.toLowerCase(),nl=' '+name.toLowerCase().replace(/\s+/g,' ')+' ';
+    if(bDept.includes(dl)){why.pom++;rec.why='Medicines department';hidden.push(rec);continue}
+    const big=[...nl.matchAll(/(\d+)\s*(pk|pack|tablets|tabs|caplets|capsules|caps)\b/g)].some(m=>+m[1]>16);
+    if(bName.some(k=>nl.includes(k))||/\d\s*%/.test(nl)||(/paracetamol|aspirin|ibuprofen/.test(nl)&&big)){why.pom++;rec.why='Pharmacy-only medicine (by name)';hidden.push(rec);continue}
     const hay=(cat+' '+name).toLowerCase();
-    if((st&&(allow.includes(st)||allow.includes(tok)))||kw.some(k=>hay.includes(k))){if(!seen.has(bc)){seen.add(bc);out.push(rec)}}
+    if((st&&(allow.includes(st)||allow.includes(tok)))||aDept.includes(dl)||kw.some(k=>hay.includes(k))){if(!seen.has(bc)){seen.add(bc);out.push(rec)}}
     else{why.other++;rec.why='Not GSL, perfume or cream';hidden.push(rec)}
   }
-  $('stats').innerHTML=[['ok',out.length,'shown to shoppers'],['no',why.pom,'POM / P hidden'],['',why.other,'other items hidden'],['',why.bad,'rows skipped (incomplete)']].map(([k,v,l])=>`<div class="stat ${k}"><b>${v}</b>${l}</div>`).join('');
+  $('stats').innerHTML=[['ok',out.length,'shown to shoppers'],['no',why.pom,'medicines hidden'],['',why.other,'other items hidden'],['',why.bad,'rows skipped (incomplete)']].map(([k,v,l])=>`<div class="stat ${k}"><b>${v}</b>${l}</div>`).join('');
   table();
 }
 function table(){
@@ -203,7 +216,7 @@ function say(t){$('status').textContent=t}
 
 $('csv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>parse(fr.result,false);fr.readAsText(f)});
 $('sampleBtn').addEventListener('click',()=>parse(SAMPLE,true));
-for(const id of [...sels,'block','allow','kw'])$(id).addEventListener('input',build);
+for(const id of [...sels,'block','allow','kw','blockDept','allowDept','blockName'])$(id).addEventListener('input',build);
 $('showX').addEventListener('click',()=>{showHidden=!showHidden;table()});
 $('dl').addEventListener('click',()=>{
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json()],{type:'application/json'}));a.download='prices.json';document.body.appendChild(a);a.click();a.remove();say(`Saved prices.json with ${out.length} items. Replace the old one on your website.`)}
