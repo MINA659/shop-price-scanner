@@ -88,10 +88,11 @@ pre{background:var(--plane);padding:12px;border-radius:8px;overflow-x:auto;font-
 <label>Always shown (legal status)<input id="allow" value="GSL"></label>
 <label>Always hidden departments<input id="blockDept" value="OTC, P Products, Counter Medicine, Generics"></label>
 <label>Always shown departments<input id="allowDept" value="GSL, GSLMedicines"></label>
-<label>Never show products whose name contains<textarea id="blockName">solpadeine, codeine, co-codamol, nurofen plus, syndol, migraleve, naproxen, feminax ultra, chloramphenicol, pseudoephedrine, sudafed, fluconazole, omeprazole, esomeprazole, pantoprazole, ranitidine, famotidine, hydrocortisone, clotrimazole, miconazole, ketoconazole, aciclovir, diclofenac, ibuprofen, piroxicam, terbinafine, daktacort, canesten, fucidin, lidocaine, benzocaine, crotamiton, permethrin, nystatin, loratadine 10mg tablets 30, cetirizine 10mg tablets 30, imigran, sumatriptan, levonorgestrel, levonelle, ellaone, ulipristal, dymista, azelastine, brolene, propamidine, strefen, flurbiprofen, beclometasone, beconase, nasonex, otrivine allergy, viagra, sildenafil, orlistat, alli 60mg, levonogestrel, emla, prilocaine, anthisan, mepyramine, lactulose, micralax, movelat, mollutinc, buscopan, hyoscine, nicotinell mint 4mg</textarea></label>
+<label>Never show products whose name contains<textarea id="blockName">solpadeine, codeine, co-codamol, nurofen plus, syndol, migraleve, naproxen, feminax ultra, chloramphenicol, pseudoephedrine, sudafed, fluconazole, omeprazole, esomeprazole, pantoprazole, ranitidine, famotidine, hydrocortisone, clotrimazole, miconazole, ketoconazole, aciclovir, diclofenac, ibuprofen, piroxicam, terbinafine, daktacort, canesten, fucidin, lidocaine, benzocaine, crotamiton, permethrin, nystatin, loratadine 10mg tablets 30, cetirizine 10mg tablets 30, imigran, sumatriptan, levonorgestrel, levonelle, ellaone, ulipristal, dymista, azelastine, brolene, propamidine, strefen, flurbiprofen, beclometasone, beconase, nasonex, otrivine allergy, viagra, sildenafil, orlistat, alli 60mg, levonogestrel, emla, prilocaine, anthisan, mepyramine, lactulose, micralax, movelat, mollutinc, buscopan, hyoscine, nicotinell mint 4mg, aspirin, paracetamol, cetirizine, certirizine, cetiririzine, loratidine, loratadine, fexofenadine, allevia, benzydamine, difflam, anbesol, sleep aid, sominex, promethazine, nytol, senna, senakot, nicorette, niquitin, nicotinell, nicotine, zirtek, stugeron, kwells, nascort, noumed, lamisil, otinova, vagisil medicated, lyclear, mebeverine, microlax, movicol, midrid, cyclizine, nurofen, regaine, minoxidil, pirinase, robitussin, pepto bismol, peptac, pilex, preparation h, otrivine, phosphates enema, sando k, normacol, polytar, opticrom, sodium picosulfate</textarea></label>
+<label class="full"><input type="checkbox" id="showAll" checked style="width:auto"> Show every other product too (vitamins, baby, toiletries…). Untick to show only GSL, perfumes and creams.</label>
 <label>Also shown: words in department or name<textarea id="kw">perfume, fragrance, fragrances, parfum, eau de, edt, edp, cologne, aftershave, after shave, body mist, cream, creme, lotion, moisturis, moisturiz, skincare, skin care, body butter</textarea></label>
 </div>
-<p class="muted">Anything with POM or P status is never shown, even if its name has "cream" in it. Items with no status are only shown if their department or name matches a word above.</p>
+<p class="muted">Anything with POM or P status is never shown, even if its name has "cream" in it. With the box unticked, items with no status are only shown if their department or name matches a word above.</p>
 
 <div class="stats" id="stats"></div>
 <div class="btns">
@@ -198,7 +199,7 @@ function build(){
     const big=[...nl.matchAll(/(\d+)\s*(pk|pack|tablets|tabs|caplets|capsules|caps)\b/g)].some(m=>+m[1]>16);
     if(bName.some(k=>nl.includes(k))||/\d\s*%/.test(nl)||(/paracetamol|aspirin|ibuprofen/.test(nl)&&big)){why.pom++;rec.why='Pharmacy-only medicine (by name)';hidden.push(rec);continue}
     const hay=(cat+' '+name).toLowerCase();
-    if((st&&(allow.includes(st)||allow.includes(tok)))||aDept.includes(dl)||kw.some(k=>hay.includes(k))){if(!seen.has(bc)){seen.add(bc);out.push(rec)}}
+    if($('showAll').checked||(st&&(allow.includes(st)||allow.includes(tok)))||aDept.includes(dl)||kw.some(k=>hay.includes(k))){if(!seen.has(bc)){seen.add(bc);out.push(rec)}}
     else{why.other++;rec.why='Not GSL, perfume or cream';hidden.push(rec)}
   }
   $('stats').innerHTML=[['ok',out.length,'shown to shoppers'],['no',why.pom,'medicines hidden'],['',why.other,'other items hidden'],['',why.bad,'rows skipped (incomplete)']].map(([k,v,l])=>`<div class="stat ${k}"><b>${v}</b>${l}</div>`).join('');
@@ -217,6 +218,7 @@ function say(t){$('status').textContent=t}
 $('csv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>parse(fr.result,false);fr.readAsText(f)});
 $('sampleBtn').addEventListener('click',()=>parse(SAMPLE,true));
 for(const id of [...sels,'block','allow','kw','blockDept','allowDept','blockName'])$(id).addEventListener('input',build);
+$('showAll').addEventListener('change',build);
 $('showX').addEventListener('click',()=>{showHidden=!showHidden;table()});
 $('dl').addEventListener('click',()=>{
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([json()],{type:'application/json'}));a.download='prices.json';document.body.appendChild(a);a.click();a.remove();say(`Saved prices.json with ${out.length} items. Replace the old one on your website.`)}
