@@ -1,0 +1,17 @@
+{
+  "shop": "",
+  "phone": "",
+  "whatsapp": "",
+  "address": "",
+  "mapsUrl": "",
+  "hours": [],
+  "reviewUrl": "",
+  "bookingUrl": "",
+  "offers": [],
+  "services": [],
+  "languages": [
+    "en",
+    "ar",
+    "pl"
+  ]
+}

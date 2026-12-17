@@ -41,35 +41,86 @@ input[type=text]{flex:1;font:inherit;font-size:18px;min-height:48px;padding:8px 
 .samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .samples button{min-height:44px;font-size:13px;font-weight:500;border-width:1px;padding:4px 10px}
 #photo{position:absolute;width:1px;height:1px;opacity:0}
+#lang{margin-left:auto;font:inherit;font-size:14px;min-height:40px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;padding:4px 8px}
+#lang option{color:#111}
+.offer{background:var(--hi);color:#111;font-weight:700;padding:10px 16px;text-align:center;font-size:15px}
+.offer[hidden]{display:none}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.acts a,.acts button{flex:1 1 140px;font:inherit;font-weight:700;font-size:15px;min-height:44px;border-radius:10px;border:2px solid var(--brand);background:var(--bg);color:var(--ink);padding:6px 10px;text-decoration:none;display:flex;align-items:center;justify-content:center;text-align:center}
+.acts .main,.acts a.wa{background:var(--brand);color:#fff}
+section.card{margin-top:16px;border:1px solid var(--line);border-radius:14px;padding:16px}
+section.card[hidden]{display:none}
+section.card h3{margin:0 0 10px;font-size:18px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list .nm{flex:1;font-size:15px}
+.list .pr{font-weight:700;white-space:nowrap}
+.list button{min-height:36px;padding:2px 10px;font-size:13px;border-width:1px}
+.total{display:flex;justify-content:space-between;font-size:22px;font-weight:700;margin-top:10px;padding-top:10px;border-top:2px solid var(--ink)}
+.sim li{cursor:pointer}
+.svc li{display:block}
+.svc b{display:block}
+.svc span{color:var(--soft);font-size:14px}
+.hrs td{padding:3px 12px 3px 0}
+.review{background:var(--plane);border:0}
+.offer,#addr p,.hrs td,.nm,.result h2,.svc b,.svc span,.code{unicode-bidi:plaintext}
+
 </style>
 </head>
 <body>
 <header>
 <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path fill="#fff" d="M12 2h10v10h10v10H22v10H12V22H2V12h10z"/></svg>
-<div><b id="shop">Price check</b><small>Scan a barcode to see the price</small></div>
+<div><b id="shop">Price check</b><small data-t="sub">Scan a barcode to see the price</small></div>
+<select id="lang" aria-label="Language"></select>
 </header>
+<div class="offer" id="offer" hidden></div>
 <main>
 <div id="cam"><div id="reader"></div><div id="camMsg">Starting camera…</div></div>
 
 <div class="result" id="result" aria-live="polite">
-<h2>Point your camera at the barcode on any product</h2>
-<div class="code">Hold the phone about a hand's width away, with the barcode across the middle.</div>
+<h2 data-t="aim">Point your camera at the barcode on any product</h2>
+<div class="code" data-t="aimHint">Hold the phone about a hand's width away, with the barcode across the middle.</div>
 </div>
 
 <div class="row">
-<label class="btn" for="photo">Take a photo instead</label>
-<button type="button" id="typeBtn">Type the number</button>
+<label class="btn" for="photo" data-t="photo">Take a photo instead</label>
+<button type="button" id="typeBtn" data-t="type">Type the number</button>
 </div>
 <input type="file" id="photo" accept="image/*" capture="environment">
 <form id="typeForm" hidden>
-<input type="text" id="typed" inputmode="numeric" autocomplete="off" placeholder="Numbers under the barcode" aria-label="Barcode number">
-<button class="main" type="submit">Check</button>
+<input type="text" id="typed" inputmode="numeric" autocomplete="off" placeholder="Numbers under the barcode" data-tp="placeholder" aria-label="Barcode number">
+<button class="main" type="submit" data-t="check">Check</button>
 </form>
 
 <div id="sampleBox" hidden>
 <p class="foot">This demo uses sample products. Tap one to try it:</p>
 <div class="samples" id="samples"></div>
 </div>
+
+
+<section class="card" id="simBox" hidden><h3 data-t="similar">Similar items</h3><ul class="list sim" id="sim"></ul></section>
+
+<section class="card" id="basketBox" hidden>
+<h3><span data-t="basket">Your basket</span></h3>
+<ul class="list" id="basket"></ul>
+<div class="total"><span data-t="total">Total</span><span id="btotal">£0.00</span></div>
+<div class="acts"><button type="button" id="bclear" data-t="clear">Clear basket</button></div>
+</section>
+
+<section class="card review" id="reviewBox" hidden>
+<h3 data-t="reviewQ">Happy with our service?</h3>
+<div class="acts"><a id="reviewLink" class="wa" target="_blank" rel="noopener" data-t="review">Leave us a Google review</a></div>
+</section>
+
+<section class="card" id="svcBox" hidden><h3 data-t="services">Our services</h3><ul class="list svc" id="svc"></ul></section>
+
+<section class="card" id="infoBox" hidden>
+<h3 data-t="findUs">Find us</h3>
+<div id="addr"></div>
+<table class="hrs" id="hrs"></table>
+<div class="acts" id="contact"></div>
+</section>
 
 <p class="foot" id="foot">Prices come from our till system. If anything looks wrong, please ask at the counter.</p>
 </main>
@@ -79,69 +130,137 @@ input[type=text]{flex:1;font:inherit;font-size:18px;min-height:48px;padding:8px 
 <script>
 {
 const $=i=>document.getElementById(i);
-let db=new Map(),meta={},last='',lastAt=0,scanner=null;
+let db=new Map(),meta={},cfg={},last='',lastAt=0,scanner=null,brands=new Map(),scans=0;
+let camKey='starting';
+let lang=localStorage.getItem('lang')||'en';
+let basket=[];try{basket=JSON.parse(localStorage.getItem('basket')||'[]')}catch(e){}
+const T={
+en:{sub:"Scan a barcode to see the price",starting:"Starting camera…",aim:"Point your camera at the barcode on any product",aimHint:"Hold the phone about a hand's width away, with the barcode across the middle.",photo:"Take a photo instead",type:"Type the number",placeholder:"Numbers under the barcode",check:"Check",notHere:"We can't show a price for this item here",askCounter:"Please ask at the counter and we'll be happy to help.",barcode:"Barcode",reading:"Reading the barcode…",readFail:"We could not read that barcode",readFailHint:"Try again with the barcode filling more of the photo, or type the number.",noPrices:"Prices are not available right now",camFail:"The camera could not start here. Use Take a photo instead or Type the number below.",camNA:"Camera scanning is not available. Take a photo or type the number below.",add:"Add to basket",added:"Added ✓",basket:"Your basket",total:"Total",clear:"Clear basket",remove:"Remove",similar:"Similar items",askWA:"Ask the pharmacist",call:"Call us",services:"Our services",request:"Ask or book",findUs:"Find us",map:"Open map",reviewQ:"Happy with our service?",review:"Leave us a Google review",updated:"Prices updated {d} from our till system. If anything looks wrong, please ask at the counter.",wrong:"Prices come from our till system. If anything looks wrong, please ask at the counter.",waItem:"Hi, I have a question about: {n} (barcode {b})",waCode:"Hi, can you help me with the item with barcode {b}?",waSvc:"Hi, I would like to ask about: {n}",waHi:"Hi, I have a question for the pharmacist."},
+ar:{sub:"امسح الباركود لمعرفة السعر",starting:"جارٍ تشغيل الكاميرا…",aim:"وجّه الكاميرا نحو الباركود على أي منتج",aimHint:"أمسك الهاتف على بُعد كف تقريباً، والباركود في المنتصف.",photo:"التقط صورة بدلاً من ذلك",type:"اكتب الرقم",placeholder:"الأرقام تحت الباركود",check:"تحقّق",notHere:"لا يمكننا عرض سعر هذا المنتج هنا",askCounter:"يرجى السؤال عند الكاونتر وسنسعد بمساعدتك.",barcode:"الباركود",reading:"جارٍ قراءة الباركود…",readFail:"تعذّرت قراءة الباركود",readFailHint:"حاول مرة أخرى بحيث يملأ الباركود الصورة، أو اكتب الرقم.",noPrices:"الأسعار غير متاحة حالياً",camFail:"تعذّر تشغيل الكاميرا هنا. التقط صورة أو اكتب الرقم في الأسفل.",camNA:"المسح بالكاميرا غير متاح. التقط صورة أو اكتب الرقم في الأسفل.",add:"أضف إلى السلة",added:"تمت الإضافة ✓",basket:"سلتك",total:"المجموع",clear:"إفراغ السلة",remove:"حذف",similar:"منتجات مشابهة",askWA:"اسأل الصيدلي",call:"اتصل بنا",services:"خدماتنا",request:"استفسر أو احجز",findUs:"موقعنا",map:"افتح الخريطة",reviewQ:"هل أنت راضٍ عن خدمتنا؟",review:"اترك لنا تقييماً على Google",updated:"تم تحديث الأسعار {d} من نظام الصندوق. إذا بدا أي شيء خاطئاً، يرجى السؤال عند الكاونتر.",wrong:"الأسعار من نظام الصندوق. إذا بدا أي شيء خاطئاً، يرجى السؤال عند الكاونتر.",waItem:"مرحباً، لدي سؤال عن: {n} (باركود {b})",waCode:"مرحباً، هل يمكنكم مساعدتي بخصوص المنتج ذي الباركود {b}؟",waSvc:"مرحباً، أود الاستفسار عن: {n}",waHi:"مرحباً، لدي سؤال للصيدلي."},
+pl:{sub:"Zeskanuj kod kreskowy, aby zobaczyć cenę",starting:"Uruchamianie aparatu…",aim:"Skieruj aparat na kod kreskowy dowolnego produktu",aimHint:"Trzymaj telefon w odległości dłoni, z kodem na środku.",photo:"Zrób zdjęcie",type:"Wpisz numer",placeholder:"Cyfry pod kodem kreskowym",check:"Sprawdź",notHere:"Nie możemy tu pokazać ceny tego produktu",askCounter:"Zapytaj przy ladzie, chętnie pomożemy.",barcode:"Kod",reading:"Odczytywanie kodu…",readFail:"Nie udało się odczytać kodu",readFailHint:"Spróbuj ponownie, aby kod wypełniał większą część zdjęcia, albo wpisz numer.",noPrices:"Ceny są teraz niedostępne",camFail:"Nie udało się uruchomić aparatu. Zrób zdjęcie lub wpisz numer poniżej.",camNA:"Skanowanie aparatem jest niedostępne. Zrób zdjęcie lub wpisz numer poniżej.",add:"Dodaj do koszyka",added:"Dodano ✓",basket:"Twój koszyk",total:"Razem",clear:"Wyczyść koszyk",remove:"Usuń",similar:"Podobne produkty",askWA:"Zapytaj farmaceutę",call:"Zadzwoń",services:"Nasze usługi",request:"Zapytaj lub zarezerwuj",findUs:"Gdzie jesteśmy",map:"Otwórz mapę",reviewQ:"Zadowolony z obsługi?",review:"Wystaw nam opinię w Google",updated:"Ceny zaktualizowane {d} z naszego systemu kasowego. Jeśli coś się nie zgadza, zapytaj przy ladzie.",wrong:"Ceny pochodzą z naszego systemu kasowego. Jeśli coś się nie zgadza, zapytaj przy ladzie.",waItem:"Dzień dobry, mam pytanie o: {n} (kod {b})",waCode:"Dzień dobry, czy mogą Państwo pomóc z produktem o kodzie {b}?",waSvc:"Dzień dobry, chciałbym zapytać o: {n}",waHi:"Dzień dobry, mam pytanie do farmaceuty."}
+};
+const NAMES={en:'English',ar:'العربية',pl:'Polski'};
+const t=(k,v={})=>((T[lang]||T.en)[k]||T.en[k]).replace(/\{(\w)\}/g,(_,x)=>v[x]??'');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const digits=s=>String(s).replace(/\D/g,'');
-const money=p=>{const n=parseFloat(String(p).replace(/[^0-9.]/g,''));return isNaN(n)?esc(p):'£'+n.toFixed(2)};
+const num=p=>parseFloat(String(p).replace(/[^0-9.]/g,''));
+const money=p=>{const n=num(p);return isNaN(n)?esc(p):'£'+n.toFixed(2)};
 function keys(c){c=digits(c);const k=[c];if(c.length===12)k.push('0'+c);if(c.length===13&&c[0]==='0')k.push(c.slice(1));return k}
-function find(c){for(const k of keys(c))if(db.has(k))return db.get(k);return null}
-
-function show(code){
-  code=digits(code);if(!code)return;
-  const now=Date.now();if(code===last&&now-lastAt<2500)return;last=code;lastAt=now;
-  const it=find(code),r=$('result');
-  if(it){
-    r.className='result hit';
-    r.innerHTML=`<h2>${esc(it[0])}</h2><div class="price">${money(it[1])}</div><div class="code">Barcode ${esc(code)}</div>`;
-    try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
-  }else{
-    r.className='result miss';
-    r.innerHTML=`<h2>We can't show a price for this item here</h2><div class="code">Please ask at the counter and we'll be happy to help. Barcode ${esc(code)}</div>`;
-  }
-  setTimeout(()=>{r.classList.remove('hit')},1200);
+function find(c){for(const k of keys(c))if(db.has(k))return [k,...db.get(k)];return null}
+const brandOf=n=>{const w=String(n).toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/)[0]||'';return w.length>=3?w:''};
+const wa=msg=>cfg.whatsapp?`https://wa.me/${digits(cfg.whatsapp)}?text=${encodeURIComponent(msg)}`:'';
+function askLinks(msg){
+  let h='';const w=wa(msg);
+  if(w)h+=`<a class="wa" href="${esc(w)}" target="_blank" rel="noopener">${esc(t('askWA'))}</a>`;
+  if(cfg.phone)h+=`<a href="tel:${esc(cfg.phone.replace(/\s/g,''))}">${esc(t('call'))}</a>`;
+  return h;
 }
 
+let current=null;
+function show(code,force){
+  code=digits(code);if(!code)return;
+  const now=Date.now();if(!force&&code===last&&now-lastAt<2500)return;last=code;lastAt=now;
+  const it=find(code),r=$('result');current=it;scans++;
+  if(it){
+    r.className='result hit';
+    r.innerHTML=`<h2>${esc(it[1])}</h2><div class="price">${money(it[2])}</div><div class="code">${esc(t('barcode'))} ${esc(code)}</div>
+    <div class="acts"><button type="button" class="main" id="addBtn">${esc(t('add'))}</button>${askLinks(t('waItem',{n:it[1],b:code}))}</div>`;
+    try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}
+    similar(it);
+  }else{
+    r.className='result miss';
+    r.innerHTML=`<h2>${esc(t('notHere'))}</h2><div class="code">${esc(t('askCounter'))} ${esc(t('barcode'))} ${esc(code)}</div><div class="acts">${askLinks(t('waCode',{b:code}))}</div>`;
+    $('simBox').hidden=true;
+  }
+  setTimeout(()=>{r.classList.remove('hit')},1200);
+  maybeReview();
+}
+function similar(it){
+  const b=brandOf(it[1]);const list=(brands.get(b)||[]).filter(k=>k!==it[0]).slice(0,4);
+  $('simBox').hidden=!list.length;
+  $('sim').innerHTML=list.map(k=>{const v=db.get(k);return `<li data-b="${esc(k)}"><span class="nm">${esc(v[0])}</span><span class="pr">${money(v[1])}</span></li>`}).join('');
+}
+function saveBasket(){localStorage.setItem('basket',JSON.stringify(basket));drawBasket()}
+function drawBasket(){
+  $('basketBox').hidden=!basket.length;
+  $('basket').innerHTML=basket.map((x,i)=>`<li><span class="nm">${esc(x[1])}</span><span class="pr">${money(x[2])}</span><button type="button" data-i="${i}">${esc(t('remove'))}</button></li>`).join('');
+  const tot=basket.reduce((a,x)=>a+(num(x[2])||0),0);$('btotal').textContent='£'+tot.toFixed(2);
+}
+function maybeReview(){if(cfg.reviewUrl&&(scans>=3||basket.length)){$('reviewBox').hidden=false;$('reviewLink').href=cfg.reviewUrl}}
+
+function drawCfg(){
+  const offers=(cfg.offers||[]).filter(Boolean);
+  $('offer').hidden=!offers.length;$('offer').textContent=offers.join('  •  ');
+  if(cfg.shop){$('shop').textContent=cfg.shop;document.title=cfg.shop+' price check'}
+  const sv=(cfg.services||[]).filter(x=>x&&x.name);
+  $('svcBox').hidden=!sv.length;
+  $('svc').innerHTML=sv.map(x=>{const link=cfg.bookingUrl||wa(t('waSvc',{n:x.name}))||(cfg.phone?'tel:'+cfg.phone.replace(/\s/g,''):'');
+    return `<li><b>${esc(x.name)}</b>${x.desc?`<span>${esc(x.desc)}</span>`:''}${link?`<div class="acts"><a href="${esc(link)}" target="_blank" rel="noopener">${esc(t('request'))}</a></div>`:''}</li>`}).join('');
+  const hrs=cfg.hours||[];
+  $('infoBox').hidden=!(cfg.address||hrs.length||cfg.phone||cfg.whatsapp);
+  $('addr').innerHTML=cfg.address?`<p>${esc(cfg.address)}</p>`:'';
+  $('hrs').innerHTML=hrs.map(h=>`<tr><td>${esc(h[0])}</td><td><b>${esc(h[1])}</b></td></tr>`).join('');
+  let c=askLinks(t('waHi'));if(cfg.mapsUrl)c+=`<a href="${esc(cfg.mapsUrl)}" target="_blank" rel="noopener">${esc(t('map'))}</a>`;
+  $('contact').innerHTML=c;
+  maybeReview();
+}
+function applyLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=(lang==='ar'||lang==='ur')?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+  document.querySelectorAll('[data-tp]').forEach(e=>e.placeholder=t(e.dataset.tp));
+  setFoot();drawCfg();drawBasket();if(last){show(last,true);scans--}
+}
+function setFoot(){const d=new Date(meta.updated);$('foot').textContent=meta.updated&&!isNaN(d)?t('updated',{d:d.toLocaleDateString(lang==='en'?'en-GB':lang,{day:'numeric',month:'long'})}):t('wrong')}
+
 async function load(){
+  try{cfg=await (await fetch('config.json',{cache:'no-store'})).json()}catch(e){cfg={}}
+  const langs=(cfg.languages&&cfg.languages.length?cfg.languages:['en']).filter(l=>T[l]);
+  if(!langs.includes(lang))lang=langs[0]||'en';
+  $('lang').innerHTML=langs.map(l=>`<option value="${l}"${l===lang?' selected':''}>${NAMES[l]}</option>`).join('');
+  $('lang').hidden=langs.length<2;
   try{
     const res=await fetch('prices.json',{cache:'no-store'});
     meta=await res.json();
     db=new Map((meta.items||[]).map(([b,n,p])=>[digits(b),[n,p]]));
-    if(meta.shop){$('shop').textContent=meta.shop;document.title=meta.shop+' price check'}
-    if(meta.updated){const d=new Date(meta.updated);if(!isNaN(d))$('foot').textContent=`Prices updated ${d.toLocaleDateString('en-GB',{day:'numeric',month:'long'})} from our till system. If anything looks wrong, please ask at the counter.`}
+    for(const [k,v] of db){const b=brandOf(v[0]);if(!b)continue;if(!brands.has(b))brands.set(b,[]);brands.get(b).push(k)}
+    if(meta.shop&&!cfg.shop){$('shop').textContent=meta.shop;document.title=meta.shop+' price check'}
     if(meta.sample){
       $('sampleBox').hidden=false;
       $('samples').innerHTML=(meta.items||[]).slice(0,6).map(([b,n])=>`<button type="button" data-b="${esc(b)}">${esc(n.split(' ').slice(0,2).join(' '))}</button>`).join('')+`<button type="button" data-b="2001234000031">A pharmacy-only item</button>`;
     }
-  }catch(e){$('result').innerHTML='<h2>Prices are not available right now</h2><div class="code">Please ask at the counter.</div>'}
+  }catch(e){$('result').innerHTML=`<h2>${esc(t('noPrices'))}</h2><div class="code">${esc(t('askCounter'))}</div>`}
+  applyLang();
 }
 
 function fmts(){const F=window.Html5QrcodeSupportedFormats;return F?[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128]:undefined}
 
 async function startCam(){
   const msg=$('camMsg');
-  if(!window.Html5Qrcode){msg.textContent='Camera scanning is not available. Take a photo or type the number below.';return}
+  if(!window.Html5Qrcode){camKey='camNA';msg.textContent=t('camNA');return}
   try{
     scanner=new Html5Qrcode('reader',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(h*.45)}),aspectRatio:4/3},t=>show(t),()=>{});
+    await scanner.start({facingMode:'environment'},{fps:12,qrbox:(w,h)=>({width:Math.floor(w*.85),height:Math.floor(h*.45)}),aspectRatio:4/3},x=>show(x),()=>{});
     msg.hidden=true;
-  }catch(e){
-    msg.hidden=false;
-    msg.innerHTML='The camera could not start here.<br>Use <b>Take a photo instead</b> or <b>Type the number</b> below.';
-  }
+  }catch(e){camKey='camFail';msg.hidden=false;msg.textContent=t('camFail')}
 }
 
 $('photo').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return;
-  $('result').innerHTML='<h2>Reading the barcode…</h2>';
+  $('result').innerHTML=`<h2>${esc(t('reading'))}</h2>`;
   try{
     const tmp=new Html5Qrcode('reader-tmp',{formatsToSupport:fmts(),verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
-    const t=await tmp.scanFile(f,false);last='';show(t);
-  }catch(err){$('result').className='result miss';$('result').innerHTML='<h2>We could not read that barcode</h2><div class="code">Try again with the barcode filling more of the photo, or type the number.</div>'}
+    const x=await tmp.scanFile(f,false);last='';show(x);
+  }catch(err){$('result').className='result miss';$('result').innerHTML=`<h2>${esc(t('readFail'))}</h2><div class="code">${esc(t('readFailHint'))}</div>`}
   e.target.value='';
 });
 $('typeBtn').addEventListener('click',()=>{$('typeForm').hidden=false;$('typed').focus()});
 $('typeForm').addEventListener('submit',e=>{e.preventDefault();last='';show($('typed').value)});
 $('samples').addEventListener('click',e=>{const b=e.target.closest('button');if(b){last='';show(b.dataset.b)}});
+$('sim').addEventListener('click',e=>{const li=e.target.closest('li');if(li){last='';show(li.dataset.b);$('result').scrollIntoView({behavior:'smooth'})}});
+$('result').addEventListener('click',e=>{if(e.target.id==='addBtn'&&current){basket.push(current);saveBasket();e.target.textContent=t('added');maybeReview()}});
+$('basket').addEventListener('click',e=>{const b=e.target.closest('button');if(b){basket.splice(+b.dataset.i,1);saveBasket()}});
+$('bclear').addEventListener('click',()=>{basket=[];saveBasket()});
+$('lang').addEventListener('change',e=>{lang=e.target.value;localStorage.setItem('lang',lang);applyLang();$('camMsg').textContent=t(camKey)});
 
 const tmpDiv=document.createElement('div');tmpDiv.id='reader-tmp';tmpDiv.hidden=true;document.body.appendChild(tmpDiv);
 load().then(startCam);
