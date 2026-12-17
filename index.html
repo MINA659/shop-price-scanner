@@ -19,6 +19,8 @@ header small{display:block;font-size:13px;opacity:.85}
 main{max-width:560px;margin:0 auto;padding:16px}
 #cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center;color:#fff;text-align:center}
 #reader{width:100%;height:100%}
+#qr-shaded-region{display:none!important}
+#cam.on::after{content:'';position:absolute;left:8%;right:8%;top:28%;bottom:28%;border:3px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.3);pointer-events:none}
 #camMsg .retry{margin-top:10px;font-size:22px;padding:6px 18px;border-radius:999px;border:0;background:#fff;color:#000}
 #reader video{width:100%!important;height:100%!important;object-fit:cover}
 #camMsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;font-size:16px;background:#0f1a16}
@@ -253,9 +255,10 @@ function camHit(x){
   hitAt=now;
   if(hitN>=(find(c)?2:3))show(c);
 }
-const camCfg=()=>({fps:12,qrbox:(w,h)=>({width:Math.max(60,Math.floor(w*.85)),height:Math.max(60,Math.floor(h*.45))}),
+const camCfg=()=>({fps:12,
   videoConstraints:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
 async function stopCam(){
+  $('cam').classList.remove('on');
   if(scanner){try{if(scanner.isScanning)await scanner.stop()}catch(e){}try{scanner.clear()}catch(e){}scanner=null}
 }
 // Android phones often have several back lenses; facingMode can land on the ultra-wide one, which cannot focus on a barcode.
@@ -286,7 +289,7 @@ async function startCam(){
       }
     }
     try{await scanner.applyVideoConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
-    msg.hidden=true;camKey='';
+    msg.hidden=true;camKey='';$('cam').classList.add('on');
   }catch(e){
     await stopCam();
     camKey='camFail';msg.hidden=false;
