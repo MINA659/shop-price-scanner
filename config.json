@@ -21,7 +21,21 @@
   "reviewUrl": "https://www.google.com/search?q=Oza+Chemist+9+Fulham+Broadway+London+reviews",
   "bookingUrl": "https://ozachemist.as.me/schedule.php",
   "offers": [],
-  "services": [
+  "services": [],
+  "languages": [
+    "en",
+    "ar",
+    "pl",
+    "es",
+    "fr",
+    "pt",
+    "it",
+    "ro",
+    "tr",
+    "fa",
+    "zh"
+  ],
+  "servicesHidden": [
     {
       "name": "Prescription services"
     },
@@ -37,18 +51,5 @@
     {
       "name": "Healthy living services"
     }
-  ],
-  "languages": [
-    "en",
-    "ar",
-    "pl",
-    "es",
-    "fr",
-    "pt",
-    "it",
-    "ro",
-    "tr",
-    "fa",
-    "zh"
   ]
 }
